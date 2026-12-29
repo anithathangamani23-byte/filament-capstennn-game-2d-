@@ -4,6 +4,22 @@ const GAME_WIDTH = 1280;
 const GAME_HEIGHT = 720;
 const MAX_FRAME_DELTA = 0.05;
 const PLAYER_SPEED = 330;
+const PLAYER_ACCELERATION = 1900;
+const PLAYER_AIR_ACCELERATION = 1050;
+const PLAYER_FRICTION = 2200;
+const PLAYER_AIR_FRICTION = 350;
+const GRAVITY = 1900;
+const JUMP_STRENGTH = 820;
+const PLATFORM_SURFACES = [
+  { x: 0, y: 650, width: GAME_WIDTH },
+  { x: 315, y: 535, width: 205 },
+  { x: 760, y: 535, width: 205 },
+  { x: 150, y: 440, width: 170 },
+  { x: 960, y: 440, width: 170 },
+  { x: 520, y: 365, width: 240 },
+  { x: 330, y: 285, width: 135 },
+  { x: 815, y: 285, width: 135 }
+];
 
 function getUiElements() {
   return {
@@ -381,7 +397,10 @@ function createPlayer() {
     height: 82,
     facing: 1,
     visualState: "idle",
-    runPhase: 0
+    runPhase: 0,
+    velocityX: 0,
+    velocityY: 0,
+    grounded: true
   };
 }
 
@@ -391,8 +410,49 @@ function createGameState() {
     pulse: 0,
     lastTimestamp: 0,
     keys: new Set(),
+    jumpRequested: false,
     player: createPlayer()
   };
+}
+
+function moveToward(current, target, maximumDelta) {
+  if (current < target) {
+    return Math.min(current + maximumDelta, target);
+  }
+  if (current > target) {
+    return Math.max(current - maximumDelta, target);
+  }
+  return target;
+}
+
+function detectLanding(player, previousBottom) {
+  const currentBottom = player.y + player.height;
+  const playerRight = player.x + player.width;
+  let landingSurface = null;
+
+  PLATFORM_SURFACES.forEach((surface) => {
+    const horizontalOverlap =
+      playerRight > surface.x && player.x < surface.x + surface.width;
+    const crossedSurface =
+      previousBottom <= surface.y + 2 && currentBottom >= surface.y;
+
+    if (
+      horizontalOverlap &&
+      crossedSurface &&
+      player.velocityY >= 0 &&
+      (!landingSurface || surface.y < landingSurface.y)
+    ) {
+      landingSurface = surface;
+    }
+  });
+
+  if (landingSurface) {
+    player.y = landingSurface.y - player.height;
+    player.velocityY = 0;
+    player.grounded = true;
+  } else {
+    player.grounded = false;
+  }
 }
 
 function updateGame(state, deltaTime) {
@@ -406,11 +466,35 @@ function updateGame(state, deltaTime) {
 
   if (movement !== 0) {
     player.facing = movement;
-    player.visualState = "running";
+  }
+
+  const acceleration = player.grounded
+    ? PLAYER_ACCELERATION
+    : PLAYER_AIR_ACCELERATION;
+  const friction = player.grounded ? PLAYER_FRICTION : PLAYER_AIR_FRICTION;
+  const targetVelocity = movement * PLAYER_SPEED;
+  const velocityChange = movement !== 0 ? acceleration : friction;
+  player.velocityX = moveToward(
+    player.velocityX,
+    targetVelocity,
+    velocityChange * deltaTime
+  );
+  player.x += player.velocityX * deltaTime;
+
+  if (state.jumpRequested && player.grounded) {
+    player.velocityY = -JUMP_STRENGTH;
+    player.grounded = false;
+  }
+  state.jumpRequested = false;
+
+  const previousBottom = player.y + player.height;
+  player.velocityY += GRAVITY * deltaTime;
+  player.y += player.velocityY * deltaTime;
+  detectLanding(player, previousBottom);
+
+  player.visualState = Math.abs(player.velocityX) > 20 ? "running" : "idle";
+  if (player.visualState === "running") {
     player.runPhase += deltaTime * 11;
-    player.x += movement * PLAYER_SPEED * deltaTime;
-  } else {
-    player.visualState = "idle";
   }
 
   player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x));
@@ -503,6 +587,11 @@ function handleKeyDown(event) {
   } else if (key === "ArrowRight" || key === "KeyD") {
     gameState.keys.add("right");
     event.preventDefault();
+  } else if (key === "Space") {
+    event.preventDefault();
+    if (!event.repeat && gameState && gameState.player.grounded) {
+      gameState.jumpRequested = true;
+    }
   }
 }
 
@@ -513,6 +602,8 @@ function handleKeyUp(event) {
     event.preventDefault();
   } else if (key === "ArrowRight" || key === "KeyD") {
     gameState.keys.delete("right");
+    event.preventDefault();
+  } else if (key === "Space") {
     event.preventDefault();
   }
 }
