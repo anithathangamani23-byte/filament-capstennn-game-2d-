@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07110f">
+  <title>Vacuum Lab — 2D Game</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <div class="ambient-grid" aria-hidden="true"></div>
+
+  <main class="game-shell">
+    <header class="game-header">
+      <div class="brand-mark" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <div>
+        <p class="eyebrow">Experimental facility // 02</p>
+        <h1>Vacuum Lab</h1>
+      </div>
+      <div class="status-chip"><i></i> System standby</div>
+    </header>
+
+    <section class="game-panel" aria-label="Vacuum Lab game area">
+      <div class="panel-corners" aria-hidden="true"></div>
+      <canvas id="gameCanvas" width="1280" height="720">
+        Your browser does not support HTML5 canvas.
+      </canvas>
+      <div class="canvas-label" aria-hidden="true">VTL–02 / CANVAS OUTPUT</div>
+    </section>
+
+    <footer class="game-footer">
+      <p>VACUUM-TUBE EXPERIMENTAL LABORATORY</p>
+      <p>CANVAS ENGINE <span>ONLINE</span></p>
+    </footer>
+  </main>
+
+  <div id="loadingScreen" class="loading-screen" role="status" aria-live="polite">
+    <div class="loader-console">
+      <div class="tube-loader" aria-hidden="true">
+        <div class="tube-glass"><i></i></div>
+        <div class="tube-base"></div>
+      </div>
+      <p class="loader-kicker">VTL–02 INITIALIZATION</p>
+      <h2>Warming Vacuum Array</h2>
+      <div class="loading-track">
+        <div id="loadingBar" class="loading-bar"></div>
+      </div>
+      <div class="loading-meta">
+        <span id="loadingText">CALIBRATING CANVAS</span>
+        <span id="loadingPercent">0%</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
