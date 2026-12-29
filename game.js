@@ -2,6 +2,7 @@
 
 const GAME_WIDTH = 1280;
 const GAME_HEIGHT = 720;
+const MAX_FRAME_DELTA = 0.05;
 
 function getUiElements() {
   return {
@@ -14,6 +15,9 @@ function getUiElements() {
 }
 
 function setLoadingProgress(elements, progress, message) {
+  if (!elements.loadingBar || !elements.loadingPercent || !elements.loadingText) {
+    return;
+  }
   const value = Math.min(100, Math.max(0, Math.round(progress)));
   elements.loadingBar.style.width = `${value}%`;
   elements.loadingPercent.textContent = `${value}%`;
@@ -21,11 +25,17 @@ function setLoadingProgress(elements, progress, message) {
 }
 
 function hideLoadingScreen(elements) {
+  if (!elements.loadingScreen) {
+    return;
+  }
   elements.loadingScreen.classList.add("is-hidden");
   elements.loadingScreen.setAttribute("aria-hidden", "true");
 }
 
 function runLoadingSequence(elements) {
+  if (!elements.loadingScreen) {
+    return;
+  }
   const stages = [
     { progress: 18, message: "CALIBRATING CANVAS", delay: 180 },
     { progress: 47, message: "CHARGING VACUUM ARRAY", delay: 280 },
@@ -45,14 +55,50 @@ function runLoadingSequence(elements) {
 }
 
 function prepareCanvas(canvas) {
+  if (!canvas) {
+    return null;
+  }
   const context = canvas.getContext("2d");
   if (!context) {
-    throw new Error("HTML5 canvas is not supported by this browser.");
+    return null;
+  }
+  return context;
+}
+
+function resizeCanvas(canvas, context) {
+  if (!canvas || !context) {
+    return;
   }
 
-  canvas.width = GAME_WIDTH;
-  canvas.height = GAME_HEIGHT;
-  return context;
+  const bounds = canvas.getBoundingClientRect();
+  if (bounds.width <= 0 || bounds.height <= 0) {
+    return;
+  }
+
+  const pixelRatio = Math.max(1, window.devicePixelRatio || 1);
+  const backingWidth = Math.max(1, Math.round(bounds.width * pixelRatio));
+  const backingHeight = Math.max(1, Math.round(bounds.height * pixelRatio));
+
+  if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
+    canvas.width = backingWidth;
+    canvas.height = backingHeight;
+  }
+
+  const scale = Math.min(backingWidth / GAME_WIDTH, backingHeight / GAME_HEIGHT);
+  const offsetX = (backingWidth - GAME_WIDTH * scale) / 2;
+  const offsetY = (backingHeight - GAME_HEIGHT * scale) / 2;
+  context.setTransform(scale, 0, 0, scale, offsetX, offsetY);
+}
+
+function clearCanvas(context, canvas) {
+  if (!context || !canvas) {
+    return;
+  }
+
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.restore();
 }
 
 function drawTube(context, x, y, scale = 1) {
@@ -130,7 +176,7 @@ function drawLabBackground(context) {
   context.strokeRect(390, 508, 500, 57);
 }
 
-function drawStandbyPanel(context) {
+function drawStandbyPanel(context, state) {
   context.textAlign = "center";
   context.fillStyle = "#65ffb4";
   context.font = "22px Courier New";
@@ -147,21 +193,76 @@ function drawStandbyPanel(context) {
   context.strokeStyle = "rgba(255, 184, 92, 0.55)";
   context.lineWidth = 2;
   context.strokeRect(500, 365, 280, 54);
-  context.fillStyle = "#ffb85c";
+  context.fillStyle = `rgba(255, 184, 92, ${0.72 + state.pulse * 0.28})`;
   context.font = "12px Courier New";
   context.fillText("SYSTEM STANDBY", 640, 398);
 }
 
-function renderCanvas(context) {
+function createGameState() {
+  return {
+    elapsed: 0,
+    pulse: 0,
+    lastTimestamp: 0
+  };
+}
+
+function updateGame(state, deltaTime) {
+  state.elapsed += deltaTime;
+  state.pulse = (Math.sin(state.elapsed * 2.4) + 1) / 2;
+}
+
+function renderGame(context, canvas, state) {
+  clearCanvas(context, canvas);
   drawLabBackground(context);
-  drawStandbyPanel(context);
+  drawStandbyPanel(context, state);
+}
+
+function gameLoop(context, canvas, state, timestamp) {
+  if (!state.lastTimestamp) {
+    state.lastTimestamp = timestamp;
+  }
+
+  const deltaTime = Math.min(
+    Math.max(0, (timestamp - state.lastTimestamp) / 1000),
+    MAX_FRAME_DELTA
+  );
+  state.lastTimestamp = timestamp;
+
+  updateGame(state, deltaTime);
+  renderGame(context, canvas, state);
+  window.requestAnimationFrame((nextTimestamp) => {
+    gameLoop(context, canvas, state, nextTimestamp);
+  });
 }
 
 function initializeGame() {
   const elements = getUiElements();
+  if (!elements.canvas) {
+    console.error("Game canvas was not found.");
+    return;
+  }
+
   const context = prepareCanvas(elements.canvas);
-  renderCanvas(context);
+  if (!context) {
+    console.error("HTML5 canvas is not supported by this browser.");
+    return;
+  }
+
+  resizeCanvas(elements.canvas, context);
+  const state = createGameState();
   runLoadingSequence(elements);
+
+  const handleResize = () => resizeCanvas(elements.canvas, context);
+  window.addEventListener("resize", handleResize);
+
+  if ("ResizeObserver" in window) {
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(elements.canvas);
+  }
+
+  window.requestAnimationFrame((timestamp) => {
+    gameLoop(context, elements.canvas, state, timestamp);
+  });
 }
 
 document.addEventListener("DOMContentLoaded", initializeGame);
