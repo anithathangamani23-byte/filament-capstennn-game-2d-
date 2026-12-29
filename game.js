@@ -3,6 +3,7 @@
 const GAME_WIDTH = 1280;
 const GAME_HEIGHT = 720;
 const MAX_FRAME_DELTA = 0.05;
+const PLAYER_SPEED = 330;
 
 function getUiElements() {
   return {
@@ -362,34 +363,161 @@ function drawStandbyPanel(context, state) {
 
   context.fillStyle = "#78968a";
   context.font = "13px Courier New";
-  context.fillText("AWAITING GAMEPLAY MODULE", 640, 320);
+  context.fillText("PLAYER CONTROL ONLINE", 640, 320);
 
   context.strokeStyle = "rgba(255, 184, 92, 0.55)";
   context.lineWidth = 2;
   context.strokeRect(500, 365, 280, 54);
   context.fillStyle = `rgba(255, 184, 92, ${0.72 + state.pulse * 0.28})`;
   context.font = "12px Courier New";
-  context.fillText("SYSTEM STANDBY", 640, 398);
+  context.fillText("PLAYER READY", 640, 398);
+}
+
+function createPlayer() {
+  return {
+    x: 613,
+    y: 568,
+    width: 54,
+    height: 82,
+    facing: 1,
+    visualState: "idle",
+    runPhase: 0
+  };
 }
 
 function createGameState() {
   return {
     elapsed: 0,
     pulse: 0,
-    lastTimestamp: 0
+    lastTimestamp: 0,
+    keys: new Set(),
+    player: createPlayer()
   };
 }
 
 function updateGame(state, deltaTime) {
   state.elapsed += deltaTime;
   state.pulse = (Math.sin(state.elapsed * 2.4) + 1) / 2;
+
+  const leftPressed = state.keys.has("left");
+  const rightPressed = state.keys.has("right");
+  const movement = Number(rightPressed) - Number(leftPressed);
+  const player = state.player;
+
+  if (movement !== 0) {
+    player.facing = movement;
+    player.visualState = "running";
+    player.runPhase += deltaTime * 11;
+    player.x += movement * PLAYER_SPEED * deltaTime;
+  } else {
+    player.visualState = "idle";
+  }
+
+  player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x));
+  player.y = Math.max(0, Math.min(GAME_HEIGHT - player.height, player.y));
+}
+
+function drawPlayer(context, player, state) {
+  context.save();
+  context.translate(player.x + player.width / 2, player.y);
+  context.scale(player.facing, 1);
+  context.translate(-player.width / 2, 0);
+
+  const idleBob = player.visualState === "idle"
+    ? Math.sin(state.elapsed * 3.2) * 1.5
+    : 0;
+  const stride = player.visualState === "running"
+    ? Math.sin(player.runPhase) * 8
+    : 0;
+  const armSwing = player.visualState === "running"
+    ? Math.sin(player.runPhase + Math.PI) * 7
+    : 0;
+
+  context.translate(0, idleBob);
+  context.fillStyle = "#0a1110";
+  context.strokeStyle = "#8ba099";
+  context.lineWidth = 3;
+
+  context.save();
+  context.translate(16, 58);
+  context.rotate(stride * Math.PI / 180);
+  context.fillRect(-5, 0, 10, 24);
+  context.strokeRect(-5, 0, 10, 24);
+  context.restore();
+
+  context.save();
+  context.translate(38, 58);
+  context.rotate(-stride * Math.PI / 180);
+  context.fillRect(-5, 0, 10, 24);
+  context.strokeRect(-5, 0, 10, 24);
+  context.restore();
+
+  context.fillStyle = "#263b35";
+  context.fillRect(9, 28, 36, 34);
+  context.strokeRect(9, 28, 36, 34);
+  context.fillStyle = "#4d665f";
+  context.fillRect(13, 33, 28, 7);
+  context.fillStyle = "#ffb85c";
+  context.fillRect(18, 45, 18, 4);
+
+  context.save();
+  context.translate(10, 35);
+  context.rotate(armSwing * Math.PI / 180);
+  context.fillStyle = "#1b2b26";
+  context.fillRect(-8, 0, 10, 27);
+  context.strokeRect(-8, 0, 10, 27);
+  context.restore();
+
+  context.save();
+  context.translate(44, 35);
+  context.rotate(-armSwing * Math.PI / 180);
+  context.fillStyle = "#1b2b26";
+  context.fillRect(-2, 0, 10, 27);
+  context.strokeRect(-2, 0, 10, 27);
+  context.restore();
+
+  context.fillStyle = "#1b2b26";
+  context.fillRect(13, 8, 28, 24);
+  context.strokeRect(13, 8, 28, 24);
+  context.fillStyle = "#65ffb4";
+  context.shadowColor = "#65ffb4";
+  context.shadowBlur = 10;
+  context.fillRect(18, 14, 19, 8);
+  context.fillStyle = "#d9fff0";
+  context.fillRect(31, 16, 6, 4);
+  context.restore();
 }
 
 function renderGame(context, canvas, state) {
   clearCanvas(context, canvas);
   drawLabBackground(context, state);
   drawStandbyPanel(context, state);
+  drawPlayer(context, state.player, state);
 }
+
+function handleKeyDown(event) {
+  const key = event.code;
+  if (key === "ArrowLeft" || key === "KeyA") {
+    gameState.keys.add("left");
+    event.preventDefault();
+  } else if (key === "ArrowRight" || key === "KeyD") {
+    gameState.keys.add("right");
+    event.preventDefault();
+  }
+}
+
+function handleKeyUp(event) {
+  const key = event.code;
+  if (key === "ArrowLeft" || key === "KeyA") {
+    gameState.keys.delete("left");
+    event.preventDefault();
+  } else if (key === "ArrowRight" || key === "KeyD") {
+    gameState.keys.delete("right");
+    event.preventDefault();
+  }
+}
+
+let gameState = null;
 
 function gameLoop(context, canvas, state, timestamp) {
   if (!state.lastTimestamp) {
@@ -424,10 +552,14 @@ function initializeGame() {
 
   resizeCanvas(elements.canvas, context);
   const state = createGameState();
+  gameState = state;
   runLoadingSequence(elements);
 
   const handleResize = () => resizeCanvas(elements.canvas, context);
   window.addEventListener("resize", handleResize);
+  window.addEventListener("keydown", handleKeyDown);
+  window.addEventListener("keyup", handleKeyUp);
+  window.addEventListener("blur", () => state.keys.clear());
 
   if ("ResizeObserver" in window) {
     const resizeObserver = new ResizeObserver(handleResize);
