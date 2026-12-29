@@ -134,15 +134,152 @@ function drawTube(context, x, y, scale = 1) {
   context.restore();
 }
 
-function drawLabBackground(context) {
-  const gradient = context.createRadialGradient(640, 315, 30, 640, 315, 630);
-  gradient.addColorStop(0, "#17372d");
-  gradient.addColorStop(0.48, "#0b1d18");
-  gradient.addColorStop(1, "#050908");
+function drawPipeRun(context, points, width) {
+  context.save();
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  context.moveTo(points[0].x, points[0].y);
+  for (let index = 1; index < points.length; index += 1) {
+    context.lineTo(points[index].x, points[index].y);
+  }
+
+  context.strokeStyle = "#06100e";
+  context.lineWidth = width + 14;
+  context.stroke();
+  context.strokeStyle = "#31443f";
+  context.lineWidth = width + 6;
+  context.stroke();
+  context.strokeStyle = "#9aa8a2";
+  context.lineWidth = width;
+  context.stroke();
+  context.strokeStyle = "rgba(210, 229, 220, 0.42)";
+  context.lineWidth = Math.max(2, width * 0.16);
+  context.stroke();
+
+  points.forEach((point, index) => {
+    if (index === 0 || index === points.length - 1) {
+      context.fillStyle = "#1a2925";
+      context.beginPath();
+      context.arc(point.x, point.y, width * 0.74, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = "#7d918a";
+      context.lineWidth = 3;
+      context.stroke();
+    }
+  });
+  context.restore();
+}
+
+function drawPipeFlange(context, x, y, radius) {
+  context.save();
+  context.fillStyle = "#263934";
+  context.strokeStyle = "#84968f";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(x, y, radius, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = "#111b18";
+  context.beginPath();
+  context.arc(x, y, radius * 0.48, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawPlatform(context, x, y, width, depth = 24) {
+  context.save();
+  context.fillStyle = "#172520";
+  context.fillRect(x, y + 7, width, depth);
+  context.fillStyle = "#4b615a";
+  context.fillRect(x, y, width, 8);
+  context.fillStyle = "#a3b1ac";
+  context.fillRect(x + 5, y, width - 10, 2);
+  context.fillStyle = "#0a1210";
+  context.fillRect(x + 8, y + depth + 7, width - 16, 9);
+  context.strokeStyle = "#61756e";
+  context.lineWidth = 2;
+  context.strokeRect(x, y, width, depth + 7);
+
+  for (let boltX = x + 18; boltX < x + width - 10; boltX += 42) {
+    context.fillStyle = "#ffb85c";
+    context.beginPath();
+    context.arc(boltX, y + 4, 2.2, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+}
+
+function drawMachinery(context, state) {
+  context.save();
+  const glow = 0.68 + state.pulse * 0.32;
+  context.shadowColor = "#ff9f43";
+  context.shadowBlur = 12 + state.pulse * 10;
+
+  [105, 1175].forEach((x) => {
+    context.fillStyle = "#1c2b27";
+    context.fillRect(x - 48, 272, 96, 182);
+    context.fillStyle = "#536861";
+    context.fillRect(x - 38, 285, 76, 14);
+    context.fillStyle = "#0b1311";
+    context.fillRect(x - 30, 320, 60, 94);
+    context.fillStyle = `rgba(255, 184, 92, ${glow})`;
+    context.beginPath();
+    context.arc(x, 368, 13, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#ffdfad";
+    context.beginPath();
+    context.arc(x, 368, 4, 0, Math.PI * 2);
+    context.fill();
+  });
+
+  context.shadowBlur = 18 + state.pulse * 12;
+  context.fillStyle = "#182923";
+  context.fillRect(558, 155, 164, 88);
+  context.strokeStyle = "#71877f";
+  context.lineWidth = 4;
+  context.strokeRect(558, 155, 164, 88);
+  context.fillStyle = `rgba(255, 159, 67, ${glow})`;
+  context.fillRect(574, 178, 132, 8);
+  context.fillStyle = "#ffdfad";
+  context.fillRect(590, 178, 36, 8);
+  context.restore();
+}
+
+function drawAtmosphere(context, state) {
+  context.save();
+  context.globalCompositeOperation = "screen";
+  const beam = context.createLinearGradient(0, 0, 900, 650);
+  beam.addColorStop(0, `rgba(101, 255, 180, ${0.035 + state.pulse * 0.018})`);
+  beam.addColorStop(0.42, "rgba(101, 255, 180, 0.015)");
+  beam.addColorStop(1, "rgba(101, 255, 180, 0)");
+  context.fillStyle = beam;
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(520, 0);
+  context.lineTo(920, 650);
+  context.lineTo(390, 650);
+  context.closePath();
+  context.fill();
+
+  const amberGlow = context.createRadialGradient(640, 555, 10, 640, 555, 340);
+  amberGlow.addColorStop(0, `rgba(255, 159, 67, ${0.055 + state.pulse * 0.025})`);
+  amberGlow.addColorStop(1, "rgba(255, 159, 67, 0)");
+  context.fillStyle = amberGlow;
+  context.fillRect(300, 215, 680, 500);
+  context.restore();
+}
+
+function drawLabBackground(context, state) {
+  const gradient = context.createRadialGradient(640, 315, 30, 640, 315, 690);
+  gradient.addColorStop(0, "#28453b");
+  gradient.addColorStop(0.42, "#10251f");
+  gradient.addColorStop(0.78, "#091410");
+  gradient.addColorStop(1, "#030606");
   context.fillStyle = gradient;
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-  context.strokeStyle = "rgba(101, 255, 180, 0.055)";
+  context.strokeStyle = "rgba(101, 255, 180, 0.07)";
   context.lineWidth = 1;
   for (let x = 0; x <= GAME_WIDTH; x += 64) {
     context.beginPath();
@@ -157,23 +294,60 @@ function drawLabBackground(context) {
     context.stroke();
   }
 
-  context.fillStyle = "#08110f";
-  context.fillRect(0, 565, GAME_WIDTH, 155);
-  context.strokeStyle = "rgba(101, 255, 180, 0.16)";
+  context.fillStyle = "#07100d";
+  context.fillRect(0, 650, GAME_WIDTH, 70);
+  context.fillStyle = "#1a2824";
+  context.fillRect(0, 642, GAME_WIDTH, 8);
+  context.fillStyle = "#6a7b76";
+  context.fillRect(0, 642, GAME_WIDTH, 2);
+  context.strokeStyle = "rgba(101, 255, 180, 0.22)";
   context.beginPath();
-  context.moveTo(0, 565);
-  context.lineTo(GAME_WIDTH, 565);
+  context.moveTo(0, 650);
+  context.lineTo(GAME_WIDTH, 650);
   context.stroke();
 
-  drawTube(context, 120, 395, 1.15);
-  drawTube(context, 1160, 395, 1.15);
-  drawTube(context, 270, 440, 0.82);
-  drawTube(context, 1010, 440, 0.82);
+  drawPipeRun(context, [
+    { x: 0, y: 105 },
+    { x: 180, y: 105 },
+    { x: 180, y: 250 },
+    { x: 355, y: 250 }
+  ], 24);
+  drawPipeRun(context, [
+    { x: 1280, y: 78 },
+    { x: 1090, y: 78 },
+    { x: 1090, y: 225 },
+    { x: 930, y: 225 }
+  ], 24);
+  drawPipeRun(context, [
+    { x: 55, y: 650 },
+    { x: 55, y: 500 },
+    { x: 210, y: 500 },
+    { x: 210, y: 410 }
+  ], 17);
+  drawPipeRun(context, [
+    { x: 1225, y: 650 },
+    { x: 1225, y: 490 },
+    { x: 1070, y: 490 },
+    { x: 1070, y: 405 }
+  ], 17);
+  drawPipeFlange(context, 180, 105, 21);
+  drawPipeFlange(context, 1090, 78, 21);
+  drawPipeFlange(context, 55, 500, 16);
+  drawPipeFlange(context, 1225, 490, 16);
 
-  context.fillStyle = "rgba(101, 255, 180, 0.08)";
-  context.fillRect(390, 508, 500, 57);
-  context.strokeStyle = "rgba(101, 255, 180, 0.25)";
-  context.strokeRect(390, 508, 500, 57);
+  drawMachinery(context, state);
+  drawAtmosphere(context, state);
+
+  drawPlatform(context, 315, 535, 205, 26);
+  drawPlatform(context, 760, 535, 205, 26);
+  drawPlatform(context, 150, 440, 170, 24);
+  drawPlatform(context, 960, 440, 170, 24);
+  drawPlatform(context, 520, 365, 240, 25);
+  drawPlatform(context, 330, 285, 135, 22);
+  drawPlatform(context, 815, 285, 135, 22);
+
+  drawTube(context, 120, 395, 0.72);
+  drawTube(context, 1160, 395, 0.72);
 }
 
 function drawStandbyPanel(context, state) {
@@ -213,7 +387,7 @@ function updateGame(state, deltaTime) {
 
 function renderGame(context, canvas, state) {
   clearCanvas(context, canvas);
-  drawLabBackground(context);
+  drawLabBackground(context, state);
   drawStandbyPanel(context, state);
 }
 
